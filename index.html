@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comparación de Tipos de Visualización</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Chosen Palette: "Calm Indigo" (Warm Neutrals: bg-gray-50/white, Accent: indigo-600) -->
+    <!-- Application Structure Plan: Designed a top-down thematic SPA with a sticky navigation bar (Comparativa (Venn), Ejemplos, Reflexión) for clear user flow. The dynamic comparison tool was replaced by a static, visually intuitive Venn Diagram, integrating similarities and differences in one view. Key interactions are: 1) The Venn Diagram shows structure and content clearly, replacing the button-driven comparison. 2) An interactive chart toggler ('Crudo' vs. 'Procesado') still makes the abstract report examples tangible and interactive. The Venn structure was chosen to transform passive reading of the comparison into immediate, holistic visual understanding. -->
+    <!-- Visualization & Content Choices: 1. Report Info: Comparison Table & Similarities -> Goal: Compare/Organize -> Viz/Presentation: HTML/CSS-styled Venn Diagram -> Interaction: Interactive Pills with Tooltips -> Justification: Better visual synthesis of similarities and differences in a single artifact -> Library: HTML/CSS. 2. Report Info: Example descriptions (Scatter/Bar) -> Goal: Inform/Illustrate -> Viz/Presentation: Chart.js Canvas in a styled container -> Interaction: Click toggle buttons ('Crudo'/'Procesado') to destroy/re-render chart and update text description -> Justification: Makes abstract examples concrete and visual -> Library: Chart.js. 3. Report Info: Reflexión (Text) -> Goal: Inform -> Viz/Presentation: Styled HTML cards/paragraphs -> Interaction: None -> Justification: Content is static, presentation focuses on readability. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f9fafb;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 400px;
+            max-height: 400px;
+        }
+        .nav-link {
+            transition: color 0.2s, border-color 0.2s;
+            border-bottom: 2px solid transparent;
+        }
+        .nav-link.active {
+            color: #4f46e5;
+            border-bottom-color: #4f46e5;
+        }
+        .nav-link:hover {
+            color: #4f46e5;
+        }
+        .example-button {
+            transition: background-color 0.2s, color 0.2s;
+        }
+        .example-button.active {
+            background-color: #111827;
+            color: white;
+        }
+        .scenario-button {
+             transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+        }
+        .scenario-button.active {
+            background-color: #4f46e5;
+            color: white;
+            border-color: #4f46e5;
+        }
+        section {
+            scroll-margin-top: 80px;
+        }
+        
+        /* New Venn Styles for Blending and Interactivity */
+        .venn-container {
+            position: relative;
+            width: 100%;
+            height: 400px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-top: 50px; /* Space for titles */
+        }
+
+        .venn-circle {
+            border-radius: 50%;
+            position: absolute;
+            width: 300px;
+            height: 300px;
+            opacity: 0.7; /* Use fill color with opacity */
+            pointer-events: none;
+            mix-blend-mode: multiply; /* Blending mode to create a third color in the intersection */
+            transition: all 0.3s ease; 
+        }
+        
+        .circle-crudo {
+            background-color: #4f46e5; /* Indigo */
+            left: calc(50% - 150px - 75px); 
+        }
+        
+        .circle-procesado {
+            background-color: #ef4444; /* Red/Rose */
+            right: calc(50% - 150px - 75px); 
+        }
+        
+        /* Positioning of content areas relative to center */
+        .venn-area-content {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            z-index: 10; /* Above the circles */
+        }
+
+        .area-crudo {
+            left: calc(50% - 300px); 
+            top: 50%;
+            transform: translateY(-50%);
+            width: 150px;
+        }
+
+        .area-procesado {
+            right: calc(50% - 300px); 
+            top: 50%;
+            transform: translateY(-50%);
+            width: 150px;
+        }
+        
+        .area-intersection {
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 250px;
+            text-align: center;
+        }
+        
+        /* Interactive Pill Style */
+        .venn-pill {
+            background-color: white;
+            color: #1f2937; /* Dark Gray */
+            padding: 6px 12px;
+            border-radius: 9999px; /* Full rounded */
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.15s;
+            position: relative;
+            text-align: center;
+        }
+        .venn-pill:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            z-index: 10;
+        }
+        
+        /* Tooltip/Card for Interactivity */
+        .venn-tooltip {
+            position: absolute;
+            background-color: #1f2937; /* Dark background for contrast */
+            color: white;
+            padding: 10px;
+            border-radius: 6px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            width: 200px;
+            bottom: 110%; /* Position above the pill */
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 20;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.2s, visibility 0.2s;
+            text-align: left;
+            line-height: 1.4;
+        }
+        .venn-pill:hover .venn-tooltip {
+            opacity: 1;
+            visibility: visible;
+        }
+        
+        @media (max-width: 768px) {
+            .venn-container {
+                flex-direction: column;
+                height: 700px; /* Ajustar altura para móvil */
+            }
+            .venn-circle {
+                width: 250px;
+                height: 250px;
+                position: relative;
+                margin: -20px 0;
+            }
+            .circle-crudo, .circle-procesado {
+                left: 0;
+                right: 0;
+                transform: none;
+                margin-left: auto;
+                margin-right: auto;
+            }
+            .circle-procesado {
+                top: -160px; /* Superponer verticalmente */
+            }
+            .venn-area-content {
+                position: static;
+                transform: none;
+                margin-top: 20px;
+                width: 100%;
+                padding: 0 20px;
+            }
+            .area-crudo, .area-procesado, .area-intersection {
+                width: 100%;
+                text-align: center;
+            }
+            .area-crudo { order: 1; }
+            .area-intersection { order: 2; margin-top: -150px; }
+            .area-procesado { order: 3; margin-top: -50px; }
+        }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <header class="w-full bg-white shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <h1 class="text-xl sm:text-2xl font-bold text-indigo-600">Explorador de Visualización de Datos</h1>
+                <nav class="hidden sm:flex space-x-4">
+                    <a href="#venn-comparativa" class="nav-link px-1 py-2 text-sm font-medium">Comparativa (Venn)</a>
+                    <a href="#ejemplos" class="nav-link px-1 py-2 text-sm font-medium">Ejemplos</a>
+                    <a href="#reflexion" class="nav-link px-1 py-2 text-sm font-medium">Reflexión</a>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-16 mt-8">
+
+        <section id="venn-comparativa" class="space-y-8">
+            <h2 class="text-3xl font-bold tracking-tight text-gray-900">Comparativa con Diagrama de Venn</h2>
+            <p class="text-lg text-gray-600 max-w-4xl">
+                Este diagrama de Venn ilustra las diferencias únicas (áreas laterales) y las semejanzas fundamentales (área central) entre la visualización en crudo y la procesada.
+                Pasa el cursor sobre cada punto clave para ver la descripción detallada.
+            </p>
+            
+            <div class="bg-white p-6 rounded-lg shadow-lg">
+                <div class="venn-container w-full max-w-4xl mx-auto">
+                    
+                    <!-- Titles -->
+                    <div class="absolute top-0 left-0 w-1/2 text-center -translate-x-1/2" style="left: calc(40% - 75px);">
+                        <h3 class="text-xl font-bold text-indigo-700">Visualización Crudo</h3>
+                    </div>
+                    <div class="absolute top-0 right-0 w-1/2 text-center translate-x-1/2" style="right: calc(40% - 75px);">
+                        <h3 class="text-xl font-bold text-red-600">Visualización Procesada</h3>
+                    </div>
+
+                    <!-- Venn Circles -->
+                    <div class="venn-circle circle-crudo" style="top: 50px;"></div>
+                    <div class="venn-circle circle-procesado" style="top: 50px;"></div>
+                    
+                    <!-- Content Areas for Pills -->
+                    <div id="crudo-uniques-area" class="venn-area-content area-crudo">
+                        <!-- Differences Crudo Pills Go Here (Populated by JS) -->
+                    </div>
+
+                    <div id="procesado-uniques-area" class="venn-area-content area-procesado">
+                        <!-- Differences Procesado Pills Go Here (Populated by JS) -->
+                    </div>
+
+                    <div id="venn-intersection-area" class="venn-area-content area-intersection">
+                        <h4 class="font-bold mb-3 text-gray-800">Semejanzas</h4>
+                        <!-- Intersection Pills Go Here (Populated by JS) -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="ejemplos" class="space-y-8">
+            <h2 class="text-3xl font-bold tracking-tight text-gray-900">Ejemplos en Acción</h2>
+            <p class="text-lg text-gray-600 max-w-3xl">
+                El informe describe ejemplos para cada tipo. Usa los botones para seleccionar el escenario y luego el tipo de visualización.
+            </p>
+
+            <!-- Scenario Selector -->
+            <div class="flex justify-center gap-4 border-b pb-4 mb-4">
+                <button id="scenario1-btn" data-scenario="scenario1" class="scenario-button p-2 px-4 rounded-lg border-2 border-gray-300 font-semibold text-gray-800">Escenario 1: Datos Financieros</button>
+                <button id="scenario2-btn" data-scenario="scenario2" class="scenario-button p-2 px-4 rounded-lg border-2 border-gray-300 font-semibold text-gray-800">Escenario 2: Análisis de Tráfico Web</button>
+            </div>
+            
+            <h3 id="scenario-title" class="text-2xl font-semibold text-center text-gray-700"></h3>
+            
+            <!-- Raw/Processed Selector -->
+            <div class="flex justify-center gap-4">
+                <button id="btn-crudo" class="example-button p-3 px-6 rounded-lg bg-white shadow-md font-semibold text-gray-800 hover:bg-gray-100 border-2 border-gray-300">Ver Crudo (Exploración)</button>
+                <button id="btn-procesado" class="example-button p-3 px-6 rounded-lg bg-white shadow-md font-semibold text-gray-800 hover:bg-gray-100 border-2 border-gray-300">Ver Procesado (Comunicación)</button>
+            </div>
+
+            <div class="bg-white p-4 sm:p-6 rounded-lg shadow-lg">
+                <div class="chart-container">
+                    <canvas id="exampleChart"></canvas>
+                </div>
+                <div id="chart-description" class="mt-6 text-center text-gray-700 text-lg italic p-4 bg-gray-50 rounded-md">
+                    <p>Selecciona un escenario y un tipo de visualización para ver el gráfico y su descripción.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="reflexion" class="space-y-6">
+            <h2 class="text-3xl font-bold tracking-tight text-gray-900">Reflexión sobre la Aplicación en Contexto</h2>
+            <p class="text-lg text-gray-600 max-w-3xl">
+                La siguiente reflexión del informe profundiza en cuándo y por qué usar cada tipo de visualización, destacando que la elección depende del propósito y la audiencia.
+            </p>
+            <div class="bg-white p-6 sm:p-8 rounded-lg shadow-lg prose prose-lg max-w-none text-gray-700">
+                <p>No se trata de que una sea mejor que la otra. La clave para elegir entre visualización en crudo y procesada es el propósito y, sobre todo, quién la va a ver. La visualización en crudo es fundamental en la primera fase del análisis, la de "exploración". Imagina que el analista es un detective: necesita ver la prueba completa, sin cortes (cada punto de dato), para cazar esos outliers, entender la dispersión y validar que la fuente de datos esté limpia. 
+                </p>
+                <br>
+                <p>En la práctica, con la visualización cruda podemos auditar y validar modelos. Si un equipo prueba un algoritmo de machine learning, tiene que ver las predicciones en bruto para entender exactamente dónde y por qué se cae el sistema.
+
+                    En cambio, la visualización procesada está hecha para comunicar y generar acción. Pensemos en una reunión ejecutiva o un informe para el público: la gente no tiene el tiempo ni el bagaje técnico para decodificar miles de puntos. Su verdadero poder es que destila la verdad en un patrón o métrica clara, facilitando la decisión. Un gráfico que grita "Las ventas subieron un 15% en el trimestre"  te lleva a actuar. El scatter plot de todas las ventas diarias en crudo solo consigue levantar cejas y generar dudas.
+
+                </p>
+                <br>
+                <p>Para resumir: la cruda es la "materia prima" de la verdad, utilizada por el experto para la investigación profunda. La procesada es el "producto final", la historia que vendemos para influir y generar impacto empresarial. Un proyecto de datos solo es exitoso si usamos la herramienta correcta en el momento correcto.</p>            
+
+        </section>
+
+    </main>
+
+    <footer class="mt-16 border-t border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-center text-gray-500">
+            <p>&copy; 2025 Giordan Ricardo. Institucion Universitaria Digital de Antioquia.</p>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            let currentScenario = 'scenario1'; // Estado inicial
+
+            const vennData = {
+                crudo: [
+                    { title: "Objetivo: Exploración", desc: "La meta principal es buscar patrones, detectar anomalías (outliers) y validar la calidad de los datos de origen." },
+                    { title: "Preparación Mínima", desc: "Se utiliza el dato tal cual, con poco o ningún pre-procesamiento, agregación o limpieza exhaustiva." },
+                    { title: "Audiencia: Expertos", desc: "Dirigida a analistas, ingenieros de datos y científicos, que entienden la estructura compleja de los datos brutos." },
+                    { title: "Énfasis: Precisión", desc: "Prioriza mostrar cada punto de dato individual, sin ocultar la variabilidad, incluso si es confuso." },
+                    { title: "Riesgo: Sobrecarga", desc: "Existe un alto riesgo de saturación de información y alta carga cognitiva para el observador." }
+                ],
+                procesado: [
+                    { title: "Objetivo: Comunicación", desc: "La meta es simplificar el mensaje, guiar la narrativa y facilitar la toma de decisiones inmediata." },
+                    { title: "Preparación Alta", desc: "Requiere limpieza profunda, agregación de datos (promedios, sumas) y transformación en métricas clave." },
+                    { title: "Audiencia: Ejecutivos", desc: "Orientada a líderes empresariales, managers y el público general, que necesitan una conclusión rápida." },
+                    { title: "Énfasis: Claridad", desc: "Prioriza la legibilidad y el mensaje, sacrificando a veces el detalle granular por la comprensión global." },
+                    { title: "Riesgo: Sesgo", desc: "La agregación y la simplificación pueden introducir sesgos si las métricas elegidas no son representativas." }
+                ],
+                semejanzas: [
+                    { title: "Base Visual", desc: "Ambos utilizan codificación visual (color, forma, tamaño) para mapear atributos de los datos." },
+                    { title: "Función Cognitiva", desc: "Ambos buscan reducir la complejidad inherente de grandes conjuntos de datos para el cerebro humano." },
+                    { title: "Generan Insights", desc: "Ambos tipos son herramientas esenciales para generar y validar hipótesis en cualquier proyecto de datos." }
+                ]
+            };
+            
+            const exampleScenarios = {
+                scenario1: {
+                    title: "Escenario 1: Transacciones y Ventas",
+                    raw: {
+                        type: 'scatter',
+                        desc: "<strong>Ejemplo Crudo (Scatter):</strong> Un <em>scatter plot</em> (gráfico de dispersión) de miles de registros de transacciones. Es visualmente denso, útil para detectar outliers o relaciones iniciales.",
+                        getData: (ctx, options) => {
+                            const scatterData = [];
+                            for (let i = 0; i < 200; i++) {
+                                scatterData.push({ x: Math.random() * 100, y: Math.random() * 100 });
+                            }
+                            return {
+                                type: 'scatter',
+                                data: {
+                                    datasets: [{
+                                        label: 'Transacción Individual',
+                                        data: scatterData,
+                                        backgroundColor: 'rgba(79, 70, 229, 0.6)'
+                                    }]
+                                },
+                                options: {
+                                    ...options,
+                                    scales: {
+                                        x: { title: { display: true, text: 'Monto de Compra (USD)' } },
+                                        y: { title: { display: true, text: 'Hora del Día' } }
+                                    }
+                                }
+                            };
+                        }
+                    },
+                    processed: {
+                        type: 'bar',
+                        desc: "<strong>Ejemplo Procesado (Barras):</strong> Un gráfico de barras que compara la ganancia <strong>promedio</strong> mensual por departamento. Datos agregados y simplificados.",
+                        getData: (ctx, options) => {
+                            return {
+                                type: 'bar',
+                                data: {
+                                    labels: ['Depto. A', 'Depto. B', 'Depto. C', 'Depto. D'],
+                                    datasets: [{
+                                        label: 'Ganancia Promedio',
+                                        data: [12000, 19000, 8000, 15000],
+                                        backgroundColor: ['rgba(59, 130, 246, 0.7)', 'rgba(16, 185, 129, 0.7)', 'rgba(239, 68, 68, 0.7)', 'rgba(245, 158, 11, 0.7)'],
+                                        borderColor: ['rgba(59, 130, 246, 1)', 'rgba(16, 185, 129, 1)', 'rgba(239, 68, 68, 1)', 'rgba(245, 158, 11, 1)'],
+                                        borderWidth: 1
+                                    }]
+                                },
+                                options: {
+                                    ...options,
+                                    scales: {
+                                        y: { beginAtZero: true, ticks: { callback: (value) => '$' + value / 1000 + 'k' } }
+                                    }
+                                }
+                            };
+                        }
+                    }
+                },
+                scenario2: {
+                    title: "Escenario 2: Análisis de Tráfico Web",
+                    raw: {
+                        type: 'bar', // Using bar to simulate a histogram easily
+                        desc: "<strong>Ejemplo Crudo (Histograma):</strong> Un histograma mostrando la frecuencia de duración de las visitas a una web. Permite ver la distribución cruda y la dispersión de datos.",
+                        getData: (ctx, options) => {
+                            return {
+                                type: 'bar',
+                                data: {
+                                    labels: ['0-10s', '11-30s', '31-60s', '1-5min', '5min+'],
+                                    datasets: [{
+                                        label: 'Frecuencia de Visita',
+                                        data: [350, 1200, 950, 400, 150],
+                                        backgroundColor: 'rgba(79, 70, 229, 0.8)',
+                                        borderColor: 'rgba(79, 70, 229, 1)',
+                                        borderWidth: 1
+                                    }]
+                                },
+                                options: {
+                                    ...options,
+                                    scales: {
+                                        x: { title: { display: true, text: 'Duración de la Visita (Bines)' } },
+                                        y: { title: { display: true, text: 'Conteo (Registros)' } }
+                                    }
+                                }
+                            };
+                        }
+                    },
+                    processed: {
+                        type: 'line',
+                        desc: "<strong>Ejemplo Procesado (Línea de Tendencia):</strong> Un gráfico de línea de Usuarios Activos Mensuales (MAU). Muestra la tendencia clara de un KPI clave, ideal para la comunicación ejecutiva.",
+                        getData: (ctx, options) => {
+                            return {
+                                type: 'line',
+                                data: {
+                                    labels: ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun'],
+                                    datasets: [{
+                                        label: 'Usuarios Activos Mensuales (MAU)',
+                                        data: [15000, 15500, 16200, 17500, 18100, 19000],
+                                        fill: false,
+                                        borderColor: 'rgb(16, 185, 129)',
+                                        tension: 0.1
+                                    }]
+                                },
+                                options: {
+                                    ...options,
+                                    scales: {
+                                        y: { beginAtZero: false, ticks: { callback: (value) => value / 1000 + 'k' } },
+                                        x: { title: { display: true, text: 'Mes' } }
+                                    }
+                                }
+                            };
+                        }
+                    }
+                }
+            };
+            
+            function populateVenn() {
+                const crudoAreaEl = document.getElementById('crudo-uniques-area');
+                const procesadoAreaEl = document.getElementById('procesado-uniques-area');
+                const intersectionAreaEl = document.getElementById('venn-intersection-area');
+
+                const renderPills = (data, isIntersection) => {
+                    return data.map((item) => {
+                        const style = isIntersection 
+                            ? 'background-color: #e5e7eb; color: #1f2937;' // Neutral
+                            : item.title.includes('Crudo') ? 'background-color: #4f46e5; color: white;' : 'background-color: #ef4444; color: white;';
+                        
+                         return `
+                            <div class="venn-pill" style="${style}">
+                                ${item.title}
+                                <div class="venn-tooltip">
+                                    ${item.desc}
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+                
+                crudoAreaEl.innerHTML = renderPills(vennData.crudo, false);
+                procesadoAreaEl.innerHTML = renderPills(vennData.procesado, false);
+                
+                const intersectionTitle = intersectionAreaEl.querySelector('h4').outerHTML;
+                intersectionAreaEl.innerHTML = intersectionTitle + renderPills(vennData.semejanzas, true);
+            }
+
+            let currentChart = null;
+            const ctx = document.getElementById('exampleChart').getContext('2d');
+            const chartDescription = document.getElementById('chart-description');
+            const btnCrudo = document.getElementById('btn-crudo');
+            const btnProcesado = document.getElementById('btn-procesado');
+            const scenarioTitleEl = document.getElementById('scenario-title');
+            
+            const scenario1Btn = document.getElementById('scenario1-btn');
+            const scenario2Btn = document.getElementById('scenario2-btn');
+            const scenarioButtons = [scenario1Btn, scenario2Btn];
+            
+            const defaultChartOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { enabled: true, bodyFont: { size: 14 } }
+                },
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            };
+
+
+            function showChart(type) {
+                if (currentChart) {
+                    currentChart.destroy();
+                }
+
+                const scenario = exampleScenarios[currentScenario];
+                const chartConfig = scenario[type];
+                
+                const chartData = chartConfig.getData(ctx, defaultChartOptions);
+
+                currentChart = new Chart(ctx, chartData);
+                chartDescription.innerHTML = `<p>${chartConfig.desc}</p>`;
+
+                // Update active buttons
+                if (type === 'raw') {
+                    btnCrudo.classList.add('active');
+                    btnProcesado.classList.remove('active');
+                } else {
+                    btnCrudo.classList.remove('active');
+                    btnProcesado.classList.add('active');
+                }
+            }
+            
+            function switchScenario(scenarioKey) {
+                currentScenario = scenarioKey;
+                scenarioTitleEl.textContent = exampleScenarios[scenarioKey].title;
+
+                scenarioButtons.forEach(btn => {
+                    if (btn.dataset.scenario === scenarioKey) {
+                        btn.classList.add('active');
+                    } else {
+                        btn.classList.remove('active');
+                    }
+                });
+                
+                // Default to showing the processed view for the new scenario
+                showChart('processed');
+            }
+
+
+            scenarioButtons.forEach(btn => {
+                btn.addEventListener('click', () => switchScenario(btn.dataset.scenario));
+            });
+            
+            btnCrudo.addEventListener('click', () => showChart('raw'));
+            btnProcesado.addEventListener('click', () => showChart('processed'));
+
+            const navLinks = document.querySelectorAll('.nav-link');
+            const sections = document.querySelectorAll('section');
+
+            function updateActiveNavLink() {
+                let currentSection = '';
+                sections.forEach(section => {
+                    const sectionTop = section.offsetTop;
+                    if (window.scrollY >= sectionTop - 100) {
+                        currentSection = section.getAttribute('id');
+                    }
+                });
+
+                navLinks.forEach(link => {
+                    link.classList.remove('active');
+                    if (link.getAttribute('href') && link.getAttribute('href').substring(1) === currentSection) {
+                        link.classList.add('active');
+                    }
+                });
+            }
+
+            window.addEventListener('scroll', updateActiveNavLink);
+            
+            // Initial setup
+            populateVenn();
+            switchScenario(currentScenario); // Initializes the scenario and chart
+            updateActiveNavLink();
+        });
+    </script>
+</body>
+</html>
